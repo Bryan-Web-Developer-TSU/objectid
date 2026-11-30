@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String    @unique @db.Citext
+  passwordHash  String    @map("password_hash")
+  fullName      String    @map("full_name")
+  phone         String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  objects       Object[]
+  resets        PasswordReset[]
+  notifications NotificationLog[]
+
+  @@map("users")
+}
+
+model PasswordReset {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "password_resets_user_idx")
+  @@map("password_resets")
+}
+
+model Object {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId       String    @map("owner_id") @db.Uuid
+  publicCode    String    @unique @map("public_code")
+  qrRevokedAt   DateTime? @map("qr_revoked_at") @db.Timestamptz(6)
+  name          String
+  category      String?
+  brand         String?
+  model         String?
+  serialNumber  String?   @map("serial_number")
+  purchaseDate  DateTime? @map("purchase_date") @db.Date
+  purchasePrice Decimal?  @map("purchase_price") @db.Decimal(12, 2)
+  currency      String    @default("MXN") @db.Char(3)
+  notes         String?
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  owner         User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  attachments   Attachment[]
+  warranty      Warranty?
+
+  @@index([ownerId], map: "objects_owner_active_idx")
+  @@map("objects")
+}
+
+model Attachment {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  objectId         String   @map("object_id") @db.Uuid
+  kind             String
+  storageKey       String   @unique @map("storage_key")
+  originalFilename String   @map("original_filename")
+  mimeType         String   @map("mime_type")
+  sizeBytes        BigInt   @map("size_bytes")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  object           Object   @relation(fields: [objectId], references: [id], onDelete: Cascade)
+
+  @@index([objectId, kind], map: "attachments_object_idx")
+  @@map("attachments")
+}
+
+model Warranty {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  objectId      String   @unique @map("object_id") @db.Uuid
+  provider      String
+  policyNumber  String?  @map("policy_number")
+  startDate     DateTime @map("start_date") @db.Date
+  endDate       DateTime @map("end_date") @db.Date
+  coverageNotes String?  @map("coverage_notes")
+  notifyDays    Int[]    @default([30, 7, 1]) @map("notify_days")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  object        Object   @relation(fields: [objectId], references: [id], onDelete: Cascade)
+  notifications NotificationLog[]
+
+  @@map("warranties")
+}
+
+model NotificationLog {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  warrantyId  String    @map("warranty_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  daysBefore  Int       @map("days_before")
+  scheduledOn DateTime  @map("scheduled_on") @db.Date
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz(6)
+  status      String    @default("pending")
+  errorMessage String?  @map("error_message")
+  warranty    Warranty  @relation(fields: [warrantyId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([warrantyId, daysBefore], map: "notification_once")
+  @@map("notification_log")
+}

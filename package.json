@@ -1,0 +1,23 @@
+{
+  "name": "objectid",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ObjectID v1.0.0. Release de entrega y cierre, 30 de noviembre de 2026.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "build": "prisma generate",
+    "test": "node --test test/uat.test.js",
+    "evidence:ops": "node test/rollback.js && node test/restore.js && node test/load.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "bcryptjs": "^3.0.2",
+    "express": "^4.21.2",
+    "prisma": "^6.19.0",
+    "qrcode": "^1.5.4"
+  }
+}
