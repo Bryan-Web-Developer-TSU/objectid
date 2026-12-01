@@ -35,10 +35,11 @@ async function load(q = "") {
     card.innerHTML = `<h2>${object.name}</h2><p class="meta">${object.publicCode} · ${object.brand ?? ""} ${object.model ?? ""} · ${status}</p>`;
     const qr = document.createElement("button");
     qr.type = "button";
-    qr.textContent = "Ver QR";
+    qr.textContent = "Ver QR y ficha pública";
     qr.addEventListener("click", async () => {
       const data = await api(`/api/objects/${object.id}/qr`);
-      card.insertAdjacentHTML("beforeend", data.svg);
+      card.insertAdjacentHTML("beforeend", `${data.svg}<p><a href="/q/${object.publicCode}" target="_blank">Abrir la ficha que ve quien escanea</a></p>`);
+      qr.disabled = true;
     });
     card.append(qr);
     list.append(card);

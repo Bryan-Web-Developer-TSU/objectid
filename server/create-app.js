@@ -405,7 +405,8 @@ export function createApp(options = {}) {
       res.status(404).json({ error: "Objeto no encontrado." });
       return;
     }
-    const url = `${baseUrl}/q/${object.publicCode}`;
+    const root = baseUrl || `${req.protocol}://${req.get("host")}`;
+    const url = `${root}/q/${object.publicCode}`;
     const svg = await QRCode.toString(url, { type: "svg", margin: 1, width: 256 });
     res.json({ publicCode: object.publicCode, url, svg });
   });
@@ -420,6 +421,28 @@ export function createApp(options = {}) {
     }
     object.qrRevokedAt = new Date().toISOString();
     res.json({ ok: true });
+  });
+
+  app.get("/q/:code", (req, res) => {
+    if (!/^OID-[2-9A-HJKMNP-TV-Z]{8}$/.test(req.params.code)) {
+      res.status(404).type("html").send("<p>Este código ya no está disponible.</p>");
+      return;
+    }
+    res.type("html").send(`<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>ObjectID</title>
+<style>body{font-family:Calibri,Segoe UI,sans-serif;background:#f4f7fb;color:#1c2430;margin:0}
+main{max-width:420px;margin:40px auto;background:#fff;border:1px solid #d0d7de;padding:20px}
+.meta{color:#5c6b7a}</style></head>
+<body><main><p class="meta">Ficha pública</p><h1 id="name">…</h1><p id="detail"></p>
+<p class="meta">Esta página no muestra factura, precio ni datos del dueño.</p></main>
+<script>
+fetch("/api/public/${req.params.code}").then(async (r) => {
+  const data = await r.json();
+  if (!r.ok) { document.querySelector("#name").textContent = "Este código ya no está disponible."; return; }
+  document.querySelector("#name").textContent = data.name;
+  document.querySelector("#detail").textContent = [data.publicCode, data.brand, data.model, data.warrantyStatus].filter(Boolean).join(" · ");
+});
+</script></body></html>`);
   });
 
   app.get("/api/public/:code", (req, res) => {
